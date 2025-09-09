@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quiz de Futebol — Jogar agora</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#ef4444;--muted:#9aa4b2;--glass: rgba(255,255,255,0.03)}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;background:linear-gradient(180deg,#071024 0%,#081428 60%);color:#e6eef6;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .wrap{width:100%;max-width:920px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:22px;box-shadow:0 8px 30px rgba(2,6,23,0.7);}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:20px;margin:0}
+    .meta{color:var(--muted);font-size:13px}
+    .question-area{margin-top:20px}
+    .progress{height:12px;background:var(--glass);border-radius:8px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#f97316);width:0%}
+    .question{margin-top:12px;font-size:18px}
+    .options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+    .option{background:#062433;border-radius:10px;padding:12px;cursor:pointer;border:1px solid rgba(255,255,255,0.03);transition:transform .08s ease, box-shadow .08s ease}
+    .option:hover{transform:translateY(-3px)}
+    .option.correct{outline:3px solid rgba(34,197,94,0.12);box-shadow:0 6px 18px rgba(16,185,129,0.06)}
+    .option.wrong{outline:3px solid rgba(239,68,68,0.12);opacity:0.9}
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:8px}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:10px 14px;border-radius:10px;color:inherit;cursor:pointer}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#f97316);border:none;color:#081124}
+    .score{font-weight:700}
+    .small{font-size:13px;color:var(--muted)}
+    @media(max-width:640px){.options{grid-template-columns:1fr}.header-right{display:none}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="app">
+      <header>
+        <div>
+          <h1>Quiz de Futebol ⚽</h1>
+          <div class="meta">10 perguntas — teste seus conhecimentos</div>
+        </div>
+        <div class="header-right small">
+          <div id="timer">Tempo: —</div>
+          <div id="qcount">Pergunta 0/0</div>
+        </div>
+      </header>
+
+      <div class="question-area">
+        <div class="progress" aria-hidden><i id="progressbar"></i></div>
+        <div class="question" id="questionText">Carregando perguntas...</div>
+        <div class="options" id="options"></div>
+      </div>
+
+      <div class="footer">
+        <div>
+          <button class="btn" id="prevBtn">← Anterior</button>
+          <button class="btn" id="nextBtn">Próxima →</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="small">Placar: <span class="score" id="score">0</span></div>
+          <button class="btn primary" id="restartBtn">Reiniciar</button>
+        </div>
+      </div>
+
+      <template id="optionTemplate">
+        <div class="option"></div>
+      </template>
+
+    </div>
+
+    <div style="margin-top:10px;color:var(--muted);font-size:13px">Dica: abra este arquivo no Visual Studio Code e use Live Server para jogar localmente. Você também pode editar as perguntas diretamente no array <code>questions</code> no topo do script.</div>
+  </div>
+
+  <script>
+  // --- Perguntas: edite ou adicione aqui ---
+  const questions = [
+    {q: 'Qual seleção venceu a Copa do Mundo FIFA de 2014?', a:['Alemanha','Argentina','Brasil','Holanda'], correct:0},
+    {q: 'Quem é o maior artilheiro da história da Liga dos Campeões (UEFA) até 2024?', a:['Cristiano Ronaldo','Lionel Messi','Robert Lewandowski','Karim Benzema'], correct:0},
+    {q: 'Qual clube tem mais títulos do Campeonato Inglês (Primeira Divisão / Premier League)?', a:['Manchester United','Liverpool','Arsenal','Chelsea'], correct:0},
+    {q: 'Em que país nasceu Pelé?', a:['Brasil','Portugal','Espanha','Itália'], correct:0},
+    {q: 'Qual jogador é conhecido como "La Pulga"?', a:['Diego Maradona','Lionel Messi','Luis Suárez','Neymar'], correct:1},
+    {q: 'Qual time venceu a Copa Libertadores da América em 2019?', a:['Flamengo','River Plate','Boca Juniors','Palmeiras'], correct:0},
+    {q: 'Quantos jogadores cada time tem em campo no início de uma partida oficial?', a:['10','11','12','9'], correct:1},
+    {q: 'Que jogador detém o recorde de gols em uma única edição de Copa do Mundo (13 gols)?', a:['Pele','Miroslav Klose','Just Fontaine','Ronaldo'], correct:2},
+    {q: 'Qual cidade sediou a final da Copa do Mundo de 2018?', a:['Moscou','São Petersburgo','Londres','Paris'], correct:0},
+    {q: 'Qual jogador brasileiro ganhou a Bola de Ouro em 2005?', a:['Ronaldo Fenômeno','Rivaldo','Ronaldinho Gaúcho','Kaká'], correct:3}
+  ];
+  // --- Fim das perguntas ---
+
+  // App state
+  let current = 0;
+  let score = 0;
+  let answered = Array(questions.length).fill(false);
+  let timerSeconds = 0; // contador opcional
+  let timerInterval = null;
+
+  const questionText = document.getElementById('questionText');
+  const optionsEl = document.getElementById('options');
+  const progressBar = document.getElementById('progressbar');
+  const qcount = document.getElementById('qcount');
+  const scoreEl = document.getElementById('score');
+  const timerEl = document.getElementById('timer');
+
+  function startTimer(){
+    timerSeconds = 0;
+    timerEl.textContent = 'Tempo: 0s';
+    if(timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(()=>{
+      timerSeconds++;
+      timerEl.textContent = 'Tempo: ' + timerSeconds + 's';
+    },1000);
+  }
+
+  function renderQuestion(i){
+    const item = questions[i];
+    questionText.textContent = item.q;
+    qcount.textContent = `Pergunta ${i+1}/${questions.length}`;
+    const pct = Math.round(((i)/questions.length)*100);
+    progressBar.style.width = pct + '%';
+
+    optionsEl.innerHTML = '';
+    item.a.forEach((opt, idx)=>{
+      const div = document.createElement('div');
+      div.className = 'option';
+      div.tabIndex = 0;
+      div.textContent = opt;
+      div.dataset.index = idx;
+      if(answered[i]){
+        div.classList.add(idx === item.correct ? 'correct' : (idx === selectedIndexForQuestion(i) ? 'wrong' : ''));
+      }
+      div.addEventListener('click', ()=> handleAnswer(i, idx, div));
+      div.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') handleAnswer(i, idx, div) });
+      optionsEl.appendChild(div);
+    });
+  }
+
+  // Save the selected index per question to allow marking wrong/correct later
+  const selectedFor = Array(questions.length).fill(null);
+  function selectedIndexForQuestion(i){ return selectedFor[i]; }
+
+  function handleAnswer(qIndex, answerIndex, element){
+    if(answered[qIndex]) return; // não permitir reponder
+    answered[qIndex] = true;
+    selectedFor[qIndex] = answerIndex;
+    const correct = questions[qIndex].correct;
+    if(answerIndex === correct){
+      score++;
+      scoreEl.textContent = score;
+      element.classList.add('correct');
+    } else {
+      element.classList.add('wrong');
+      // destacar correta
+      Array.from(optionsEl.children).forEach(opt=>{
+        if(Number(opt.dataset.index) === correct) opt.classList.add('correct');
+      });
+    }
+
+    // avançar automaticamente após 900ms
+    setTimeout(()=>{
+      if(qIndex < questions.length -1) {
+        current = qIndex +1;
+        renderQuestion(current);
+      } else {
+        finishQuiz();
+      }
+    },900);
+  }
+
+  function finishQuiz(){
+    if(timerInterval) clearInterval(timerInterval);
+    progressBar.style.width = '100%';
+    questionText.textContent = `Fim! Você marcou ${score} de ${questions.length} pontos.`;
+    optionsEl.innerHTML = `\n      <div class="small" style="margin-top:6px;color:var(--muted)">Tempo total: ${timerSeconds}s</div>\n      <div style="margin-top:12px">\n        <button class="btn primary" id="shareBtn">Compartilhar resultado</button>\n        <button class="btn" id="reviewBtn">Revisar respostas</button>\n      </div>`;
+
+    document.getElementById('shareBtn').addEventListener('click', ()=>{
+      const text = `Meu resultado: ${score}/${questions.length} no Quiz de Futebol!`;
+      if(navigator.share){ navigator.share({title:'Quiz de Futebol', text}); }
+      else { navigator.clipboard.writeText(text).then(()=> alert('Resultado copiado para a área de transferência')) }
+    });
+
+    document.getElementById('reviewBtn').addEventListener('click', ()=>{
+      // mostrar todas perguntas com respostas
+      optionsEl.innerHTML = '';
+      questions.forEach((q, idx)=>{
+        const h = document.createElement('div');
+        h.style.marginTop = '10px';
+        h.innerHTML = `<strong>${idx+1}. ${q.q}</strong>`;
+        const list = document.createElement('div');
+        list.style.display = 'grid'; list.style.gridTemplateColumns = '1fr 1fr'; list.style.gap='8px'; list.style.marginTop='6px';
+        q.a.forEach((opt, oidx)=>{
+          const odiv = document.createElement('div');
+          odiv.className = 'option';
+          odiv.textContent = opt;
+          if(oidx === q.correct) odiv.classList.add('correct');
+          if(selectedFor[idx] === oidx && oidx !== q.correct) odiv.classList.add('wrong');
+          list.appendChild(odiv);
+        });
+        h.appendChild(list);
+        optionsEl.appendChild(h);
+      });
+    });
+  }
+
+  // navigation
+  document.getElementById('prevBtn').addEventListener('click', ()=>{
+    if(current>0){ current--; renderQuestion(current); }
+  });
+  document.getElementById('nextBtn').addEventListener('click', ()=>{
+    if(current < questions.length -1){ current++; renderQuestion(current); }
+    else finishQuiz();
+  });
+  document.getElementById('restartBtn').addEventListener('click', ()=>{
+    if(confirm('Reiniciar o quiz?')) location.reload();
+  });
+
+  // Inicializar
+  function init(){
+    // embaralhar perguntas (opcional) - comentado para manter ordem
+    // questions.sort(()=>Math.random()-0.5);
+    document.getElementById('qcount').textContent = `Pergunta 1/${questions.length}`;
+    scoreEl.textContent = score;
+    startTimer();
+    renderQuestion(0);
+  }
+
+  init();
+  </script>
+</body>
+</html>
